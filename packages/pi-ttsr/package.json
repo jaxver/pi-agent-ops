@@ -1,0 +1,26 @@
+{
+  "name": "pi-ttsr",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Time-Traveling Stream Rules for pi: regex rules that interrupt the model mid-stream or block tool calls, loaded from disk with zero standing context.",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension"
+  ],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/ttsr.ts"
+    ]
+  },
+  "files": [
+    "extensions",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ]
+}

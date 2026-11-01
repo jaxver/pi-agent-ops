@@ -1,0 +1,10 @@
+pi-ttsr
+
+The rule semantics (ttsr.* settings and rule frontmatter) follow the TTSR feature of
+Oh My Pi (https://github.com/can1357/oh-my-pi), which is licensed under the MIT licence:
+
+  Copyright (c) 2025 Mario Zechner
+  Copyright (c) 2025-2026 Can Bölük
+  Copyright (c) 2026 Stencil Labs, Inc.
+
+This package is an independent reimplementation for pi, not a copy of that source.
