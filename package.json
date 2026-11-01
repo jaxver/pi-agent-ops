@@ -9,9 +9,10 @@
     "node": ">=22.6"
   },
   "scripts": {
-    "test": "npm run test:ttsr && npm run test:background-jobs && npm run test:goal-loop",
+    "test": "npm run test:ttsr && npm run test:background-jobs && npm run test:goal-loop && npm run test:compaction-router",
     "test:ttsr": "node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-ttsr/test/ttsr.test.mjs",
     "test:background-jobs": "node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-background-jobs/test/wake-delivery.test.mjs && node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-background-jobs/test/bash-background.test.mjs",
-    "test:goal-loop": "node --import ./packages/pi-goal-loop/test/register-stubs.mjs --test packages/pi-goal-loop/test/*.test.mjs"
+    "test:goal-loop": "node --import ./packages/pi-goal-loop/test/register-stubs.mjs --test packages/pi-goal-loop/test/*.test.mjs",
+    "test:compaction-router": "node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-compaction-router/test/pure.test.mjs && node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-compaction-router/test/router.test.mjs && node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-compaction-router/test/extension.test.mjs"
   }
 }

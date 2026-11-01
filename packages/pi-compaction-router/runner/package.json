@@ -1,0 +1,8 @@
+{
+  "name": "snapcompact-runner",
+  "private": true,
+  "description": "Bun sidecar used by pi-compaction-router's snapcompact route",
+  "dependencies": {
+    "@oh-my-pi/snapcompact": "^18.1.5"
+  }
+}

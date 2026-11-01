@@ -2,3 +2,6 @@
 export function defineTool(def) {
 	return def;
 }
+export function convertToLlm(messages) {
+	return messages;
+}

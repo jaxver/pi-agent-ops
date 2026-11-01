@@ -1,0 +1,16 @@
+{
+  "name": "pi-compaction-router",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Pick the compaction method per model for pi: an ordered, configurable list of routes (pi-vcc, defer-to-owner, snapcompact image archives) with a plugin registry.",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi-extension", "compaction"],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "pi": {
+    "extensions": ["./extensions/index.ts"]
+  },
+  "files": ["extensions", "runner/run-snapcompact.ts", "runner/package.json", "LICENSE", "NOTICE", "README.md"]
+}
