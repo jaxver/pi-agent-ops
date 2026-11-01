@@ -1,0 +1,4 @@
+interface:
+  display_name: "Critical Audit"
+  short_description: "Trace concrete design and code failures"
+  default_prompt: "Use $critical-audit to critically audit this for concrete faults and downstream consequences before making changes."

@@ -1,0 +1,12 @@
+{
+  "name": "pi-engineering-skills",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent skills for pi: critical-audit (find concrete logic faults before editing) and ci-triage (work through CI issues that need a human decision).",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi-skills"],
+  "pi": {
+    "skills": ["./skills"]
+  },
+  "files": ["skills", "README.md", "LICENSE"]
+}
