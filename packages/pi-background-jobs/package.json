@@ -1,0 +1,26 @@
+{
+  "name": "pi-background-jobs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Background shell jobs and output monitors for pi, with reliable wake delivery when a job finishes or prints.",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension"
+  ],
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/bash-background.ts"
+    ]
+  },
+  "files": [
+    "extensions",
+    "LICENSE",
+    "README.md"
+  ]
+}
