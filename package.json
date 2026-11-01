@@ -1,0 +1,17 @@
+{
+  "name": "pi-extensions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extensions and skills for the pi coding agent",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "test": "npm run test:ttsr && npm run test:background-jobs && npm run test:goal-loop",
+    "test:ttsr": "node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-ttsr/test/ttsr.test.mjs",
+    "test:background-jobs": "node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-background-jobs/test/wake-delivery.test.mjs && node --experimental-strip-types --import ./testing/register-hooks.mjs packages/pi-background-jobs/test/bash-background.test.mjs",
+    "test:goal-loop": "node --import ./packages/pi-goal-loop/test/register-stubs.mjs --test packages/pi-goal-loop/test/*.test.mjs"
+  }
+}
