@@ -25,7 +25,7 @@ Not ported: sub-agent token roll-up into the root goal, and the `usage_limited` 
 
 Wait detection reads two globals if present; without them the loop simply never waits:
 
-- `globalThis.__piBackgroundJobs.{live(), pending()}`, published by `pi-background-jobs`.
+- `globalThis.__piBackgroundJobs.{live(), pending()}`, published by `pi-bg-jobs`.
 - `globalThis[Symbol.for("pi-subagents:manager")].hasRunning()`, published by the
   [pi-subagents-lean](https://www.npmjs.com/package/@ssk_dev/pi-subagents-lean) extension.
 

@@ -1,5 +1,5 @@
 /**
- * pi-background-jobs (a fork of fl4p/pi-extensions bash-background.ts, MIT; see NOTICE) — run shell commands detached and get woken when they
+ * pi-bg-jobs (a fork of fl4p/pi-extensions bash-background.ts, MIT; see NOTICE) — run shell commands detached and get woken when they
  * produce output or finish. Brings Claude Code's `Bash(run_in_background)`
  * semantic (and a batched `monitor`) to the Pi coding agent, which otherwise
  * has no background-bash support (Pi's stance is "use tmux").

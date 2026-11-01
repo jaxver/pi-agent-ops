@@ -1,4 +1,4 @@
-# pi-background-jobs
+# pi-bg-jobs
 
 Detached shell jobs for the [pi](https://pi.dev) coding agent, with a wake when the job finishes or prints. It brings the `run_in_background` idea to pi, which otherwise has no built-in background shell.
 
@@ -36,4 +36,4 @@ The extension publishes `globalThis.__piBackgroundJobs = { live(): number, pendi
 
 ## Tests
 
-From the repository root: `npm run test:background-jobs`. They run without a pi install.
+From the repository root: `npm run test:bg-jobs`. They run without a pi install.

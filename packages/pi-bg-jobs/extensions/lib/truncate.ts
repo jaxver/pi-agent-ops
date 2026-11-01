@@ -19,7 +19,7 @@ function takeTailByBytes(text: string, maxBytes: number): string {
 
 function saveFullText(text: string): string | undefined {
 	try {
-		const dir = mkdtempSync(join(tmpdir(), "pi-background-jobs-"));
+		const dir = mkdtempSync(join(tmpdir(), "pi-bg-jobs-"));
 		const path = join(dir, "wake.txt");
 		writeFileSync(path, text, { encoding: "utf8", mode: 0o600 });
 		return path;

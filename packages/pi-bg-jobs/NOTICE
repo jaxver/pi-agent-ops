@@ -1,4 +1,4 @@
-pi-background-jobs
+pi-bg-jobs
 
 This package is a fork of extensions/bash-background.ts from
 https://github.com/fl4p/pi-extensions (MIT, Copyright (c) 2026 Fabian), copied from its
