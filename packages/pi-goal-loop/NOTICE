@@ -1,0 +1,21 @@
+pi-goal-loop
+
+This package combines work under two licences.
+
+1. MIT (see LICENSE): the extension is a fork of pi-goal 0.1.7
+   (https://github.com/Michaelliv/pi-goal), Copyright (c) 2026 Michael Livshits,
+   with modifications Copyright (c) 2026 jaxver.
+
+2. Apache License 2.0 (see LICENSE-APACHE): extensions/pi-goal/prompts.ts contains
+   prompt templates derived from OpenAI Codex (https://github.com/openai/codex,
+   codex-rs/ext/goal/templates/goals/*.md).
+
+   OpenAI Codex
+   Copyright 2025 OpenAI
+
+   Modifications: the templates were translated to TypeScript template literals and
+   adapted for pi (Codex's `update_plan` tool corresponds to pi's `todo` tool). The
+   file carries a prominent notice of these changes.
+
+extensions/pi-goal/loop-guard.ts is an independent TypeScript implementation modelled
+on the behaviour of codex-rs/ext/goal; it does not copy Codex source.

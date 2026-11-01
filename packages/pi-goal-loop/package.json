@@ -1,0 +1,17 @@
+{
+  "name": "pi-goal-loop",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Persistent goal loop for pi with blocked status, host-side loop guard and background-job-aware waits. Fork of pi-goal.",
+  "license": "MIT AND Apache-2.0",
+  "keywords": ["pi-package", "pi-extension", "goal"],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "pi": {
+    "extensions": ["./extensions/pi-goal/index.ts"]
+  },
+  "files": ["extensions", "LICENSE", "LICENSE-APACHE", "NOTICE", "README.md"]
+}
