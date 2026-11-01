@@ -5,7 +5,7 @@ Extensions and skills for the [pi](https://pi.dev) coding agent, extracted from 
 | Package | What it is | Tests |
 | --- | --- | --- |
 | [pi-ttsr](packages/pi-ttsr) | Regex rules that interrupt the model mid-stream or block tool calls, loaded from disk with no standing context | 6 scenario checks |
-| [pi-background-jobs](packages/pi-background-jobs) | Detached shell jobs and output monitors with reliable wake delivery | wake contract (6) + tool behaviour (5) |
+| [pi-background-jobs](packages/pi-background-jobs) | Detached shell jobs and output monitors with reliable wake delivery; fork of fl4p/pi-extensions `bash-background.ts` | wake contract (6) + tool behaviour (5) |
 | [pi-goal-loop](packages/pi-goal-loop) | Persistent `/goal` loop with a host-side loop guard; fork of pi-goal, prompts derived from OpenAI Codex | 21 |
 | [pi-engineering-skills](packages/pi-engineering-skills) | `critical-audit` and `ci-triage` skills | n/a (prompt files) |
 
@@ -32,4 +32,4 @@ The tests run each extension against small stubs of the pi modules (`testing/`),
 
 ## Licences
 
-MIT unless stated. `pi-goal-loop` is MIT (fork of pi-goal by Michael Livshits) plus Apache-2.0 for prompt templates derived from OpenAI Codex; see its `NOTICE`. `pi-ttsr` follows Oh My Pi's TTSR semantics (MIT); see its `NOTICE`.
+MIT unless stated. `pi-goal-loop` is MIT (fork of pi-goal by Michael Livshits) plus Apache-2.0 for prompt templates derived from OpenAI Codex; see its `NOTICE`. `pi-background-jobs` is a fork of `fl4p/pi-extensions` (MIT, © Fabian); see its `NOTICE`. `pi-ttsr` follows Oh My Pi's TTSR semantics (MIT); see its `NOTICE`.

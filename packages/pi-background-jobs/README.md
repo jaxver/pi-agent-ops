@@ -2,6 +2,8 @@
 
 Detached shell jobs for the [pi](https://pi.dev) coding agent, with a wake when the job finishes or prints. It brings the `run_in_background` idea to pi, which otherwise has no built-in background shell.
 
+**Origin:** a fork of `extensions/bash-background.ts` from [fl4p/pi-extensions](https://github.com/fl4p/pi-extensions) (MIT, Copyright (c) 2026 Fabian); see `NOTICE` for what was changed. The idea and most of the tool code are Fabian's.
+
 **Status:** used daily by the author; not published to npm. POSIX only (Linux/macOS); not tested on Windows.
 
 ## Tools

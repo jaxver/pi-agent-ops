@@ -1,0 +1,16 @@
+pi-background-jobs
+
+This package is a fork of extensions/bash-background.ts from
+https://github.com/fl4p/pi-extensions (MIT, Copyright (c) 2026 Fabian), copied from its
+2026-08 master. The tool set (bash_background, monitor, background_stop, background_list),
+the detached supervisor and most of the extension code come from that file.
+
+Modifications by jaxver (Copyright (c) 2026 jaxver):
+  - the wake gate was extracted into lib/wake-delivery.ts and reworked (steer-ownership
+    acceptance, user-input-run handling, requeue with backoff); parts of that logic and its
+    comments adapt the upstream compaction-gate code;
+  - lib/truncate.ts and a configurable per-wake byte cap (PI_BACKGROUND_WAKE_MAX_BYTES);
+  - the hardcoded node path was removed; PI_NODE_BIN and PATH are used instead;
+  - the tests in test/ were written for this package.
+
+The upstream repository has continued to change since the copy; this fork does not track it.
