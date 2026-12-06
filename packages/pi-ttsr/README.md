@@ -26,6 +26,7 @@ Never force-push. Push normally, or ask the user first.
 | `scope` | `text` (default), `thinking`, `tool` (any tool), `tool:<name>`, or a comma-separated list. Tool scopes match the joined string values of the call arguments. |
 | `interruptMode` | `always` or `never`. `never` lets the call or message finish and sends the rule text as a post-hoc reminder. Overrides the global setting. |
 | `globs` | Comma- or space-separated path globs; limits the rule to calls whose arguments mention a matching path. |
+| `requiresPath` | Comma- or space-separated relative paths. The rule only fires if at least one exists in the session directory or an ancestor. |
 
 The body after the frontmatter is what the model is shown when the rule fires.
 

@@ -209,6 +209,7 @@ function loadRules() {
 				scopes: meta.scope ? splitScopes(meta.scope) : ["text"],
 				interruptMode: meta.interruptMode ?? null, // null = follow global
 				globs: parseGlobs(meta.globs),
+				requiresPath: parseGlobs(meta.requiresPath),
 				body: body.trim(),
 				file: name,
 			});
@@ -226,6 +227,14 @@ let messageCounter = 0; // bumped on turn_start for gap mode
 const firedAt = new Map(); // ruleName -> message index of last fire
 
 function checkRule(rule, streamText, session) {
+	if (rule.requiresPath?.length) {
+		let found = false;
+		for (let dir = session.cwd; !found; dir = dirname(dir)) {
+			found = rule.requiresPath.some((path) => existsSync(join(dir, path)));
+			if (dirname(dir) === dir) break;
+		}
+		if (!found) return false;
+	}
 	if (REPEAT_MODE === "once") {
 		return !session.fired.has(rule.name);
 	}

@@ -116,4 +116,27 @@ const delta = (text) => ({ assistantMessageEvent: { type: "text_delta", delta: t
 	console.log("ok: /ttsr-status lists loaded rules");
 }
 
+// --- a project marker enables a rule in that directory and its descendants only ---
+{
+	const project = join(agentDir, "project");
+	const nested = join(project, "src");
+	mkdirSync(nested, { recursive: true });
+	writeFileSync(join(project, "pyproject.toml"), "");
+	rule("project-only.md", "condition: PROJECT_WORD\nscope: text,tool:bash\nrequiresPath: Cargo.toml, pyproject.toml", "Project-only rule.");
+	const t = makePi();
+	register(t.pi);
+	const call = { toolName: "bash", input: { command: "echo PROJECT_WORD" } };
+	await t.handlers.session_start({}, t.ctx);
+	assert.equal(await t.handlers.tool_call(call, t.ctx), undefined);
+	await t.handlers.turn_start();
+	await t.handlers.message_update(delta("PROJECT_WORD"), t.ctx);
+	assert.equal(t.aborts(), 0);
+	await t.handlers.session_start({}, { ...t.ctx, cwd: nested });
+	assert.equal((await t.handlers.tool_call(call, t.ctx))?.block, true);
+	await t.handlers.session_start({}, { ...t.ctx, cwd: nested });
+	await t.handlers.turn_start();
+	await t.handlers.message_update(delta("PROJECT_WORD"), t.ctx);
+	assert.equal(t.aborts(), 1);
+}
+
 console.log("ttsr: all tests passed");
