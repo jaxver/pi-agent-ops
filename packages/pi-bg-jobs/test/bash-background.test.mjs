@@ -1,10 +1,13 @@
 // bash-background behaviour tests. Run from the repository root with: npm test
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const register = (await import("../extensions/bash-background.ts")).default;
+const { LOG_PREFIX, logFileName, normalizeTimeoutArg } = await import("../extensions/lib/background-args.ts");
+const { BACKGROUND_JOB_ENV, STRAGGLER_GRACE_MS, SUPERVISOR_SOURCE } = await import("../extensions/lib/background-supervisor.ts");
 const { capTextKeepTail } = await import("../extensions/lib/truncate.ts");
 
 function makePi() {
@@ -95,6 +98,87 @@ const ctx = { cwd };
 	const multi = "é".repeat(400);
 	assert.ok(Buffer.byteLength(capTextKeepTail(multi, 200), "utf8") <= 200, "multi-byte text stays within the cap");
 	console.log("ok: capTextKeepTail keeps the tail, honours the cap, spills the full text");
+}
+
+// --- normalizeTimeoutArg ---
+{
+	assert.deepEqual(normalizeTimeoutArg({ command: "echo hi", timeout: 1800 }), { command: "echo hi", timeout: "1800s" });
+	assert.deepEqual(normalizeTimeoutArg({ command: "echo hi", timeout: 0.5 }), { command: "echo hi", timeout: "0.5s" });
+	assert.deepEqual(normalizeTimeoutArg({ command: "echo hi", timeout: "90" }), { command: "echo hi", timeout: "90s" });
+	assert.deepEqual(normalizeTimeoutArg({ command: "echo hi", timeout: "12.5" }), { command: "echo hi", timeout: "12.5s" });
+	assert.deepEqual(normalizeTimeoutArg({ command: "echo hi", timeout: "30m" }), { command: "echo hi", timeout: "30m" });
+	assert.deepEqual(normalizeTimeoutArg({ command: "echo hi", timeout: "500ms" }), { command: "echo hi", timeout: "500ms" });
+	for (const bad of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, "0", "-3", "abc", ""]) {
+		const input = { command: "echo hi", timeout: bad };
+		assert.equal(normalizeTimeoutArg(input), input, `invalid timeout ${String(bad)} passes through`);
+	}
+	assert.equal(normalizeTimeoutArg(null), null);
+	assert.equal(normalizeTimeoutArg(undefined), undefined);
+	assert.equal(normalizeTimeoutArg("1800"), "1800");
+	const { pi, tools } = makePi();
+	register(pi);
+	assert.deepEqual(
+		tools.get("bash_background").prepareArguments({ command: "echo hi", timeout: 45 }),
+		{ command: "echo hi", timeout: "45s" },
+	);
+	console.log("ok: normalizeTimeoutArg converts bare positive numbers to seconds and passes everything else through");
+}
+
+// --- logFileName ---
+{
+	const names = new Set();
+	const pattern = new RegExp(`^${LOG_PREFIX}bg-7-[0-9a-f]{6}\\.log$`);
+	for (let i = 0; i < 20; i++) {
+		const name = logFileName("bg-7");
+		assert.match(name, pattern);
+		names.add(name);
+	}
+	assert.ok(names.size > 1, "logFileName produces distinct random suffixes");
+	console.log("ok: logFileName uses prefix, 6 hex chars, .log suffix, and randomises");
+}
+
+// --- BACKGROUND_JOB_ENV & SUPERVISOR_SOURCE ---
+{
+	assert.equal(BACKGROUND_JOB_ENV.MSBUILDDISABLENODEREUSE, "1");
+	assert.match(SUPERVISOR_SOURCE, /PI_BG_STRAGGLER_GRACE_MS/);
+	assert.ok(STRAGGLER_GRACE_MS > 0);
+
+	const { pi, tools, handlers, sent } = makePi();
+	register(pi);
+	const envCheck = await tools.get("bash_background").execute(
+		"t5",
+		{ command: 'printf \'%s\' "$MSBUILDDISABLENODEREUSE"', timeout: "10s" },
+		undefined,
+		undefined,
+		ctx,
+	);
+	await waitFor(() => sent.length > 0, 10_000, "env check job wake");
+	assert.equal(readFileSync(envCheck.details.logpath, "utf8"), "1", "MSBUILDDISABLENODEREUSE is passed to background job");
+	handlers.session_shutdown?.();
+
+	const start = Date.now();
+	const supervisor = spawn(
+		process.execPath,
+		["-e", SUPERVISOR_SOURCE, process.env.SHELL || "/bin/sh", "sleep 10 & exit 7"],
+		{
+			detached: true,
+			stdio: "ignore",
+			env: { ...process.env, PI_BG_STRAGGLER_GRACE_MS: "200" },
+		},
+	);
+	const exitCode = await new Promise((resolve, reject) => {
+		supervisor.on("error", reject);
+		supervisor.on("exit", (code) => resolve(code));
+	});
+	const elapsed = Date.now() - start;
+	try {
+		process.kill(-supervisor.pid, "SIGKILL");
+	} catch {
+		/* already gone */
+	}
+	assert.equal(exitCode, 7, "supervisor preserves child exit code");
+	assert.ok(elapsed >= 150 && elapsed < 3000, `supervisor exited after grace window (got ${elapsed}ms)`);
+	console.log("ok: BACKGROUND_JOB_ENV sets MSBUILDDISABLENODEREUSE and SUPERVISOR_SOURCE honours PI_BG_STRAGGLER_GRACE_MS");
 }
 
 console.log("bash-background: all tests passed");

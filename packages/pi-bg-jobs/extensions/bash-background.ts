@@ -23,11 +23,12 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { constants, closeSync, existsSync, openSync, readdirSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Type } from "@earendil-works/pi-ai";
+import { LOG_PREFIX, logFileName, normalizeTimeoutArg } from "./lib/background-args.ts";
+import { BACKGROUND_JOB_ENV, SUPERVISOR_SOURCE } from "./lib/background-supervisor.ts";
 import createWakeDelivery from "./lib/wake-delivery.ts";
 import { defineTool, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 
@@ -76,7 +77,6 @@ const MONITOR_FLUSH_MS = 200;
 const MONITOR_MAX_PENDING_BYTES = 8_000;
 const MAX_BACKGROUND_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 const LOG_RETENTION_MS = 24 * 60 * 60 * 1000;
-const LOG_PREFIX = "pi-bg-";
 const DURATION_PATTERN = "^[0-9]+(?:\\.[0-9]+)?(?:ms|s|m|h)$";
 const DURATION_RE = /^([0-9]+(?:\.[0-9]+)?)(ms|s|m|h)$/;
 const MILLISECONDS_PER_UNIT = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 } as const;
@@ -102,27 +102,8 @@ function parseDurationMs(duration: string): number {
 const WATCH_SHAPED =
 	/(?:^|[|;&]\s*|\n\s*)(?:tail\s+(?:-[a-zA-Z]*[fF]\b|--follow)|watch\b|journalctl\b[^|;&]*\s-f\b|while\s+(?:true\b|:)|until\s+false\b|for\s*\(\(\s*;\s*;\s*\)\))/;
 
-const SUPERVISOR_SOURCE = [
-	'const { spawn, spawnSync } = require("node:child_process");',
-	"const [shell, command] = process.argv.slice(1);",
-	'process.on("SIGTERM", () => {});',
-	'process.on("SIGINT", () => {});',
-	'const child = spawn(shell, ["-c", command], { stdio: "inherit" });',
-	'child.on("error", () => process.exit(1));',
-	'child.on("exit", (code) => {',
-	'  const check = () => {',
-	'    const result = spawnSync("ps", ["-o", "pid=", "-g", String(process.pid)], { encoding: "utf8", detached: true });',
-	'    if (result.status !== 0) return setTimeout(check, 50);',
-	'    const others = result.stdout.split(/\\s+/).filter(Boolean).some((pid) => Number(pid) !== process.pid);',
-	'    if (others) return setTimeout(check, 50);',
-	'    process.exit(code ?? 1);',
-	'  };',
-	'  check();',
-	'});',
-].join("\n");
-
 function createLogFile(id: string): { logpath: string; logfd: number } {
-	const logpath = join(tmpdir(), `${LOG_PREFIX}${id}-${randomUUID()}.log`);
+	const logpath = join(tmpdir(), logFileName(id));
 	const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL;
 	return { logpath, logfd: openSync(logpath, flags, 0o600) };
 }
@@ -322,15 +303,16 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 			"bash_background({command, timeout, description}): run a finite command detached; get notified on exit or timeout.",
 		promptGuidelines: [
 			"Finite jobs only (wakes once on exit or timeout). For file/stream watching use `monitor` (wakes on new output).",
-			'Always give bash_background a unit-bearing timeout such as "30m" or "2h"; bare numbers are invalid.',
+			'Always give bash_background a timeout such as "30m" or "2h"; a bare number is read as seconds.',
 			"Don't sleep-and-poll the logfile to await completion — the exit wake is automatic; Read it anytime for progress.",
 			"Stop with background_stop({id}); list with background_list().",
 		],
+		prepareArguments: (args) => normalizeTimeoutArg(args) as { command: string; timeout: string; description?: string },
 		parameters: Type.Object({
 			command: Type.String({ description: "The shell command to run in the background." }),
 			timeout: Type.String({
 				pattern: DURATION_PATTERN,
-				description: 'Required unit-bearing timeout such as "30m", "2h", or "500ms" (maximum 24h).',
+				description: 'Required timeout such as "30m", "2h", or "500ms" (maximum 24h); a bare positive number is read as seconds.',
 			}),
 			description: Type.Optional(
 				Type.String({ description: "Short human-readable label (shown in the exit notification)." }),
@@ -364,7 +346,7 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 			try {
 				child = spawn(NODE_BIN, ["-e", SUPERVISOR_SOURCE, process.env.SHELL || "/bin/sh", params.command], {
 					cwd: ctx.cwd,
-					env: process.env,
+					env: { ...BACKGROUND_JOB_ENV, ...process.env },
 					detached: true,
 					stdio: ["ignore", logfd, logfd], // stdout+stderr -> logfile
 				});
@@ -444,7 +426,7 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 			try {
 				child = spawn(NODE_BIN, ["-e", SUPERVISOR_SOURCE, process.env.SHELL || "/bin/sh", params.command], {
 					cwd: ctx.cwd,
-					env: process.env,
+					env: { ...BACKGROUND_JOB_ENV, ...process.env },
 					detached: true,
 					stdio: ["ignore", "pipe", "pipe"], // capture lines ourselves
 				});
@@ -594,7 +576,7 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 
 	// Best-effort cleanup so we never leak detached process groups.
 	pi.on("session_shutdown", () => {
-		wakes.reset();
+		wakes.dispose();
 		for (const job of jobs.values()) {
 			job.stopped = true;
 			if (job.pending) job.pending.length = 0;

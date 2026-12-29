@@ -83,6 +83,10 @@ export interface WakeDeliveryOptions {
 	promptGateMaxMs?: number;
 	/** Max bytes of one wake message (tail kept). Default: env PI_BACKGROUND_WAKE_MAX_BYTES, else 256 KiB. 0 = no cap. */
 	maxWakeBytes?: number;
+	/** Consecutive rejected sends before a batch is dropped instead of requeued (default 20). */
+	maxRejectStreak?: number;
+	/** Diagnostic sink for dropped batches (default: console.error). */
+	diagnostics?: (message: string, error?: unknown) => void;
 }
 
 export interface WakeDelivery {
@@ -90,6 +94,8 @@ export interface WakeDelivery {
 	deliverWake(text: string): void;
 	/** Drop all state (session shutdown: pending wakes are intentionally lost). */
 	reset(): void;
+	/** Session shutdown: reset, then ignore every later deliverWake/pump (a late tick must not touch a stale pi). */
+	dispose(): void;
 	/** Test/diagnostic hook: texts queued or in flight. */
 	pendingTexts(): string[];
 }
@@ -123,6 +129,16 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 	let compacting = false;
 	let pumpTimer: ReturnType<typeof setTimeout> | undefined;
 	let rejectStreak = 0;
+	let disposed = false;
+	const MAX_REJECT_STREAK = options.maxRejectStreak ?? 20;
+	const diagnostics =
+		options.diagnostics ??
+		((message: string, error?: unknown) => console.error(`wake-delivery: ${message}`, error ?? ""));
+
+	// pi throws these when the captured pi/ctx belongs to a replaced or reloaded
+	// session (or to a runtime never bound). Backoff cannot fix them: drop at once.
+	const isUnrecoverable = (error: unknown): boolean =>
+		/extension ctx is stale|extension runtime not initialized/i.test(error instanceof Error ? error.message : String(error));
 
 	// A wake batch handed to sendMessage, held until pi acknowledges it. sendMessage is
 	// fire-and-forget (bindCore wraps it in .catch) and callers may have destroyed their
@@ -169,12 +185,31 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 		userInputSinceSend = false;
 	}
 
+	// A send that was neither steered, run-start-accepted, nor acked goes back on the
+	// queue with backoff; unrecoverable errors and a full reject streak drop it instead.
+	function requeueRejected(batch: string[], error: unknown): void {
+		clearInflight();
+		if (isUnrecoverable(error)) {
+			diagnostics(`dropping ${batch.length}-line wake batch: pi handle is unusable, not retrying`, error);
+			dispose();
+			return;
+		}
+		rejectStreak += 1;
+		if (rejectStreak > MAX_REJECT_STREAK) {
+			diagnostics(`dropping ${batch.length}-line wake batch after ${rejectStreak} consecutive rejected sends`, error);
+			rejectStreak = 0;
+			return;
+		}
+		queue.unshift(...batch);
+		armWakePump();
+	}
+
 	function backoffMs(): number {
 		return Math.min(PUMP_MS * 2 ** Math.max(0, rejectStreak - 1), PUMP_MAX_MS);
 	}
 
 	function armPump(delayMs = PUMP_MS): void {
-		if (pumpTimer !== undefined) return;
+		if (disposed || pumpTimer !== undefined) return;
 		pumpTimer = setTimeout(() => {
 			pumpTimer = undefined;
 			flushWakes();
@@ -183,7 +218,7 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 	}
 
 	function flushWakes(): void {
-		if (!queue.length) return;
+		if (disposed || !queue.length) return;
 		releaseOrphanedPromptGate();
 		if (gateShut()) {
 			armPump(backoffMs());
@@ -208,13 +243,15 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 			// steer-ownership (and no user-input run may claim acceptance — user-input-run),
 			// which requeues at agent_settled; a synchronous throw requeues here.
 			// Never leave an unhandled rejection.
-			Promise.resolve(sent).catch(() => {});
-		} catch {
-			// Synchronous throw: put the batch back and retry on the backoff.
-			queue.unshift(...inFlight);
-			clearInflight();
-			rejectStreak += 1;
-			armWakePump();
+			Promise.resolve(sent).catch((error: unknown) => {
+				if (isUnrecoverable(error)) {
+					diagnostics(`dropping ${inFlight.length}-line wake batch: pi handle is unusable, not retrying`, error);
+					dispose();
+				}
+			});
+		} catch (error) {
+			// Synchronous throw: the send never went out; requeue (or drop).
+			requeueRejected([...inFlight], error);
 		}
 	}
 
@@ -280,9 +317,7 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 			const batch = inFlight;
 			clearInflight();
 			if (!accepted) {
-				queue.unshift(...batch);
-				rejectStreak += 1;
-				armWakePump();
+				requeueRejected(batch, new Error("wake send not accepted at agent_settled"));
 				return;
 			}
 			rejectStreak = 0;
@@ -290,26 +325,31 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 		flushWakes();
 	});
 
+	function reset(): void {
+		if (pumpTimer !== undefined) clearTimeout(pumpTimer);
+		agentBusy = false;
+		promptPending = false;
+		promptPendingSince = undefined;
+		compacting = false;
+		pumpTimer = undefined;
+		rejectStreak = 0;
+		clearInflight();
+		queue.length = 0;
+	}
+
+	function dispose(): void {
+		reset();
+		disposed = true;
+	}
+
 	return {
 		deliverWake(text: string): void {
+			if (disposed) return;
 			queue.push(text);
 			flushWakes();
 		},
-		reset(): void {
-			if (pumpTimer !== undefined) clearTimeout(pumpTimer);
-			agentBusy = false;
-			promptPending = false;
-			promptPendingSince = undefined;
-			compacting = false;
-			pumpTimer = undefined;
-			rejectStreak = 0;
-			inFlight = [];
-			inFlightId = undefined;
-			sawAgentStartSinceSend = false;
-			sentDuringRun = false;
-			userInputSinceSend = false;
-			queue.length = 0;
-		},
+		reset,
+		dispose,
 		pendingTexts(): string[] {
 			return [...queue, ...inFlight];
 		},

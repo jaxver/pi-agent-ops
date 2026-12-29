@@ -138,4 +138,89 @@ async function waitFor(predicate, timeoutMs = 5_000, label = "condition") {
 	console.log("ok: prompt gate + slash-command exemption");
 }
 
+// --- dispose() clears timers and ignores subsequent deliverWake calls. ---
+{
+	const { pi, handlers, attempts } = makePi();
+	const wakes = createWakeDelivery(pi, { customType: "background-jobs-wake", pumpMs: 25 });
+	handlers.input({ text: "real prompt", source: "interactive" });
+	wakes.deliverWake("held before dispose");
+	assert.equal(attempts.length, 0);
+	assert.equal(wakes.pendingTexts().length, 1);
+	wakes.dispose();
+	assert.equal(wakes.pendingTexts().length, 0, "dispose clears queued wakes");
+	wakes.deliverWake("after dispose");
+	handlers.agent_settled();
+	await new Promise((r) => setTimeout(r, 100));
+	assert.equal(attempts.length, 0, "disposed delivery ignores later wakes and cleared timers");
+	assert.equal(wakes.pendingTexts().length, 0);
+	console.log("ok: dispose clears timers and ignores subsequent deliverWake");
+}
+
+// --- maxRejectStreak drops after consecutive failures and invokes diagnostics. ---
+{
+	const diag = [];
+	const { pi, handlers, attempts } = makePi();
+	pi.sendMessage = () => {
+		attempts.push("send");
+		throw new Error("transient send failure");
+	};
+	const wakes = createWakeDelivery(pi, {
+		customType: "background-jobs-wake",
+		pumpMs: 10,
+		pumpMaxMs: 20,
+		maxRejectStreak: 2,
+		diagnostics: (message, error) => diag.push({ message, error }),
+	});
+	wakes.deliverWake("doomed wake");
+	await waitFor(() => diag.length === 1, 5_000, "maxRejectStreak drops batch and reports diagnostic");
+	assert.equal(attempts.length, 3, "retried up to maxRejectStreak, dropped on failure maxRejectStreak + 1");
+	assert.equal(wakes.pendingTexts().length, 0, "dropped batch is removed from queue");
+	assert.match(diag[0].message, /after 3 consecutive rejected sends/);
+	handlers.agent_settled();
+	wakes.dispose();
+	console.log("ok: maxRejectStreak drops after consecutive failures and invokes diagnostics");
+}
+
+// --- isUnrecoverable() drops immediately and disposes (sync throw and async rejection). ---
+{
+	const syncDiag = [];
+	const { pi: syncPi, attempts: syncAttempts } = makePi();
+	syncPi.sendMessage = () => {
+		syncAttempts.push("send");
+		throw new Error("Extension ctx is stale");
+	};
+	const syncWakes = createWakeDelivery(syncPi, {
+		customType: "background-jobs-wake",
+		pumpMs: 10,
+		diagnostics: (message, error) => syncDiag.push({ message, error }),
+	});
+	syncWakes.deliverWake("stale sync");
+	assert.equal(syncAttempts.length, 1, "does not retry unrecoverable sync throw");
+	assert.equal(syncWakes.pendingTexts().length, 0);
+	assert.equal(syncDiag.length, 1);
+	assert.match(syncDiag[0].message, /pi handle is unusable/);
+	syncWakes.deliverWake("ignored after sync dispose");
+	assert.equal(syncAttempts.length, 1);
+
+	const asyncDiag = [];
+	const { pi: asyncPi, attempts: asyncAttempts } = makePi();
+	asyncPi.sendMessage = () => {
+		asyncAttempts.push("send");
+		return Promise.reject(new Error("extension runtime not initialized"));
+	};
+	const asyncWakes = createWakeDelivery(asyncPi, {
+		customType: "background-jobs-wake",
+		pumpMs: 10,
+		diagnostics: (message, error) => asyncDiag.push({ message, error }),
+	});
+	asyncWakes.deliverWake("stale async");
+	await waitFor(() => asyncDiag.length === 1, 5_000, "async unrecoverable rejection disposes");
+	assert.equal(asyncAttempts.length, 1, "does not retry unrecoverable async rejection");
+	assert.equal(asyncWakes.pendingTexts().length, 0);
+	assert.match(asyncDiag[0].message, /pi handle is unusable/);
+	asyncWakes.deliverWake("ignored after async dispose");
+	assert.equal(asyncAttempts.length, 1);
+	console.log("ok: isUnrecoverable drops immediately and disposes on sync and async errors");
+}
+
 console.log("wake-delivery: all contract tests passed");
