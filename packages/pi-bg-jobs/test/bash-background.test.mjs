@@ -1,7 +1,7 @@
 // bash-background behaviour tests. Run from the repository root with: npm test
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -97,6 +97,29 @@ const ctx = { cwd };
 	assert.match(capped, /\[truncated: original 1004 bytes; full output: /);
 	const multi = "é".repeat(400);
 	assert.ok(Buffer.byteLength(capTextKeepTail(multi, 200), "utf8") <= 200, "multi-byte text stays within the cap");
+	const utf8Dir = mkdtempSync(join(tmpdir(), "pi-bg-utf8-é中🚀-"));
+	const prevTmpDir = process.env.TMPDIR;
+	try {
+		process.env.TMPDIR = utf8Dir;
+		const fullMarkerSample = capTextKeepTail("é".repeat(300), 400);
+		const markerStart = fullMarkerSample.indexOf("\n\n[truncated:");
+		assert.ok(markerStart >= 0, "sample triggered truncation marker");
+		const markerBytes = Buffer.byteLength(fullMarkerSample.slice(markerStart), "utf8");
+		assert.ok(fullMarkerSample.includes(utf8Dir), "spill path uses TMPDIR with multi-byte characters");
+		for (let cap = 1; cap <= markerBytes; cap++) {
+			const cut = capTextKeepTail("é".repeat(300), cap);
+			assert.ok(Buffer.byteLength(cut, "utf8") <= cap, `oversized marker stays within ${cap} UTF-8 bytes`);
+			assert.ok(!cut.includes("\uFFFD"), `oversized marker has no U+FFFD at cap ${cap}`);
+			assert.ok(
+				Buffer.from(cut, "utf8").toString("utf8") === cut,
+				`oversized marker round-trips cleanly as UTF-8 at cap ${cap}`,
+			);
+		}
+	} finally {
+		if (prevTmpDir === undefined) delete process.env.TMPDIR;
+		else process.env.TMPDIR = prevTmpDir;
+		rmSync(utf8Dir, { recursive: true, force: true });
+	}
 	console.log("ok: capTextKeepTail keeps the tail, honours the cap, spills the full text");
 }
 

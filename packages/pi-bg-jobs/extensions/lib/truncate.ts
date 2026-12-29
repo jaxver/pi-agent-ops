@@ -17,6 +17,20 @@ function takeTailByBytes(text: string, maxBytes: number): string {
 	return kept.reverse().join("");
 }
 
+/** Keep the first `maxBytes` bytes of `text` without splitting a UTF-8 character. */
+function takeHeadByBytes(text: string, maxBytes: number): string {
+	if (maxBytes <= 0) return "";
+	let bytes = 0;
+	let out = "";
+	for (const char of text) {
+		const charBytes = Buffer.byteLength(char, "utf8");
+		if (bytes + charBytes > maxBytes) break;
+		out += char;
+		bytes += charBytes;
+	}
+	return out;
+}
+
 function saveFullText(text: string): string | undefined {
 	try {
 		const dir = mkdtempSync(join(tmpdir(), "pi-bg-jobs-"));
@@ -40,6 +54,6 @@ export function capTextKeepTail(text: string, maxBytes: number): string {
 	const fullPath = saveFullText(text);
 	const marker = `\n\n[truncated: original ${originalBytes} bytes; full output${fullPath ? `: ${fullPath}` : " not saved"}]`;
 	const markerBytes = Buffer.byteLength(marker, "utf8");
-	if (markerBytes >= maxBytes) return marker.slice(0, maxBytes);
+	if (markerBytes >= maxBytes) return takeHeadByBytes(marker, maxBytes);
 	return `${takeTailByBytes(text, maxBytes - markerBytes)}${marker}`;
 }
