@@ -6,19 +6,27 @@ SPDX-FileCopyrightText = "2026 jaxver"
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "packages/pi-bg-jobs/extensions/bash-background.ts"
-precedence = "override"
+path = [
+  "packages/pi-bg-jobs/LICENSE",
+  "packages/pi-bg-jobs/extensions/bash-background.ts",
+  "packages/pi-bg-jobs/extensions/lib/wake-delivery.ts",
+  "packages/pi-bg-jobs/extensions/lib/background-args.ts",
+  "packages/pi-bg-jobs/extensions/lib/background-supervisor.ts",
+]
 SPDX-FileCopyrightText = ["2026 Fabian", "2026 jaxver"]
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
-path = "packages/pi-goal-loop/extensions/pi-goal/*.ts"
-precedence = "override"
+path = [
+  "packages/pi-goal-loop/LICENSE",
+  "packages/pi-goal-loop/extensions/pi-goal/goal-state.ts",
+  "packages/pi-goal-loop/extensions/pi-goal/index.ts",
+  "packages/pi-goal-loop/extensions/pi-goal/usage.ts",
+]
 SPDX-FileCopyrightText = ["2026 Michael Livshits", "2026 jaxver"]
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]
 path = "packages/pi-goal-loop/extensions/pi-goal/prompts.ts"
-precedence = "override"
 SPDX-FileCopyrightText = ["2025 OpenAI", "2026 jaxver"]
-SPDX-License-Identifier = "MIT AND Apache-2.0"
+SPDX-License-Identifier = "Apache-2.0"

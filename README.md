@@ -5,7 +5,7 @@ Extensions and skills for the [pi](https://pi.dev) coding agent, extracted from 
 | Package | What it is | Tests |
 | --- | --- | --- |
 | [pi-ttsr](packages/pi-ttsr) | Time-traveling stream rules: regex rules that interrupt the model mid-stream, or block a tool call, and inject the rule text so the model retries. Rules load from disk and cost no context until they fire | 6 scenarios |
-| [pi-bg-jobs](packages/pi-bg-jobs) | Detached shell jobs and output monitors with reliable wake delivery; fork of fl4p/pi-extensions `bash-background.ts` | 9 wake-delivery + 8 tool scenarios |
+| [pi-bg-jobs](packages/pi-bg-jobs) | Detached shell jobs and output monitors with reliable wake delivery; fork of fl4p/pi-extensions `bash-background.ts` | 11 wake-delivery + 9 tool scenarios |
 | [pi-compaction-router](packages/pi-compaction-router) | Picks how a session is compacted, per model, from an ordered list of routes: hand off to the [pi-vcc](https://www.npmjs.com/package/@sting8k/pi-vcc) extension, defer to whichever extension owns the provider, or keep an image archive of the old history with [snapcompact](https://www.npmjs.com/package/@oh-my-pi/snapcompact). Other extensions can register routes | 6 routing + 11 extension scenarios, plus helper checks |
 | [pi-goal-loop](packages/pi-goal-loop) | Persistent `/goal` loop with a host-side loop guard; fork of pi-goal, prompts derived from OpenAI Codex | 21 |
 | [pi-engineering-skills](packages/pi-engineering-skills) | `critical-audit` and `ci-triage` skills | n/a (prompt files) |

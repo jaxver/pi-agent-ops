@@ -12,4 +12,4 @@ npm test
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`<type>(<scope>): <imperative summary>`).
 - Keep pull requests focused and include tests covering behaviour changes.
-- Preserve existing attribution and licence notices (`NOTICE`, `REUSE.toml`, `LICENSES/`).
+- Preserve existing attribution and licence notices (`packages/*/NOTICE`, `REUSE.toml`, `LICENSES/`).
