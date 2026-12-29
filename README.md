@@ -1,5 +1,9 @@
 # pi-agent-ops
 
+[![CI](https://github.com/jaxver/pi-agent-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/jaxver/pi-agent-ops/actions/workflows/ci.yml)
+
+Part of [agentic-dev-stack](https://github.com/jaxver/agentic-dev-stack).
+
 Extensions and skills for the [pi](https://pi.dev) coding agent, extracted from the author's daily setup.
 
 | Package | What it is | Tests |
@@ -30,6 +34,13 @@ npm test        # Node >= 22.6, no dependencies, no pi install needed
 ```
 
 The tests run each extension against small stubs of the pi modules (`testing/`), so they show the extensions' own logic behaves as documented, not that they load in your pi version (see the load check above).
+
+## Related
+
+- [agentic-dev-stack](https://github.com/jaxver/agentic-dev-stack) — umbrella manifest and architecture guide for the 9-repo stack
+- [orca-factory](https://github.com/jaxver/orca-factory) — label-driven issue-to-PR factory lanes
+- [orca-chief-of-staff](https://github.com/jaxver/orca-chief-of-staff) — 90/9/1 triage daemon supervising idle and stalled workers
+- [symbolgraph-mcp](https://github.com/jaxver/symbolgraph-mcp) — local-first code retrieval over MCP stdio and CLI
 
 ## Licences
 

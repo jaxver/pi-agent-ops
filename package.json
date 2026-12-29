@@ -5,6 +5,14 @@
   "type": "module",
   "description": "Extensions and skills for the pi coding agent",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaxver/pi-agent-ops.git"
+  },
+  "homepage": "https://github.com/jaxver/agentic-dev-stack",
+  "bugs": {
+    "url": "https://github.com/jaxver/pi-agent-ops/issues"
+  },
   "engines": {
     "node": ">=22.6"
   },
