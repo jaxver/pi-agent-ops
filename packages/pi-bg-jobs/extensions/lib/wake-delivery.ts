@@ -198,6 +198,7 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 		if (rejectStreak > MAX_REJECT_STREAK) {
 			diagnostics(`dropping ${batch.length}-line wake batch after ${rejectStreak} consecutive rejected sends`, error);
 			rejectStreak = 0;
+			if (queue.length) armWakePump();
 			return;
 		}
 		queue.unshift(...batch);
@@ -225,6 +226,7 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 			return;
 		}
 		const batch = queue.splice(0);
+		const batchLength = batch.length;
 		const wakeId = randomUUID();
 		inFlight = batch;
 		inFlightId = wakeId;
@@ -245,7 +247,7 @@ export default function createWakeDelivery(pi: WakeDeliveryPi, options: WakeDeli
 			// Never leave an unhandled rejection.
 			Promise.resolve(sent).catch((error: unknown) => {
 				if (isUnrecoverable(error)) {
-					diagnostics(`dropping ${inFlight.length}-line wake batch: pi handle is unusable, not retrying`, error);
+					diagnostics(`dropping ${batchLength}-line wake batch: pi handle is unusable, not retrying`, error);
 					dispose();
 				}
 			});

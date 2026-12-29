@@ -1,7 +1,7 @@
 // bash-background behaviour tests. Run from the repository root with: npm test
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -179,6 +179,94 @@ const ctx = { cwd };
 	assert.equal(exitCode, 7, "supervisor preserves child exit code");
 	assert.ok(elapsed >= 150 && elapsed < 3000, `supervisor exited after grace window (got ${elapsed}ms)`);
 	console.log("ok: BACKGROUND_JOB_ENV sets MSBUILDDISABLENODEREUSE and SUPERVISOR_SOURCE honours PI_BG_STRAGGLER_GRACE_MS");
+
+	// Missing ps exits immediately instead of hanging up to the grace deadline.
+	const emptyBinDir = mkdtempSync(join(tmpdir(), "pi-bg-nops-"));
+	const missingStart = Date.now();
+	const missingPs = spawn(
+		process.execPath,
+		["-e", SUPERVISOR_SOURCE, process.env.SHELL || "/bin/sh", "exit 5"],
+		{
+			detached: true,
+			stdio: "ignore",
+			env: { ...process.env, PATH: emptyBinDir, PI_BG_STRAGGLER_GRACE_MS: "60000" },
+		},
+	);
+	const missingCode = await new Promise((resolve, reject) => {
+		missingPs.on("error", reject);
+		missingPs.on("exit", (code) => resolve(code));
+	});
+	const missingElapsed = Date.now() - missingStart;
+	assert.equal(missingCode, 5, "supervisor preserves child exit code when ps is missing");
+	assert.ok(missingElapsed < 1500, `supervisor exited promptly when ps is missing (got ${missingElapsed}ms)`);
+
+	// Failing ps (non-zero status) exits after PI_BG_STRAGGLER_GRACE_MS instead of looping forever.
+	const failBinDir = mkdtempSync(join(tmpdir(), "pi-bg-failps-"));
+	const failPsPath = join(failBinDir, "ps");
+	writeFileSync(failPsPath, "#!/bin/sh\nexit 1\n");
+	chmodSync(failPsPath, 0o755);
+	const failStart = Date.now();
+	const failPs = spawn(
+		process.execPath,
+		["-e", SUPERVISOR_SOURCE, process.env.SHELL || "/bin/sh", "exit 6"],
+		{
+			detached: true,
+			stdio: "ignore",
+			env: { ...process.env, PATH: `${failBinDir}:${process.env.PATH ?? ""}`, PI_BG_STRAGGLER_GRACE_MS: "200" },
+		},
+	);
+	const failCode = await new Promise((resolve, reject) => {
+		failPs.on("error", reject);
+		failPs.on("exit", (code) => resolve(code));
+	});
+	const failElapsed = Date.now() - failStart;
+	assert.equal(failCode, 6, "supervisor preserves child exit code when ps fails");
+	assert.ok(failElapsed >= 150 && failElapsed < 3000, `supervisor exited after grace window when ps fails (got ${failElapsed}ms)`);
+
+	// Empty, whitespace, negative, and non-finite PI_BG_STRAGGLER_GRACE_MS fall back to STRAGGLER_GRACE_MS (not 0 or NaN).
+	const runWithGrace = async (value) => {
+		const t0 = Date.now();
+		const child = spawn(
+			process.execPath,
+			["-e", SUPERVISOR_SOURCE, process.env.SHELL || "/bin/sh", `"${process.execPath}" -e "setTimeout(() => {}, 300)" & exit 9`],
+			{
+				detached: true,
+				stdio: "ignore",
+				env: { ...process.env, PI_BG_STRAGGLER_GRACE_MS: value },
+			},
+		);
+		const code = await new Promise((resolve, reject) => {
+			child.on("error", reject);
+			child.on("exit", (c) => resolve(c));
+		});
+		try {
+			process.kill(-child.pid, "SIGKILL");
+		} catch {
+			/* already gone */
+		}
+		return { code, elapsed: Date.now() - t0 };
+	};
+	for (const badGrace of ["", "   ", "abc", "-100", "Infinity"]) {
+		const res = await runWithGrace(badGrace);
+		assert.equal(res.code, 9, `bad grace ${JSON.stringify(badGrace)} preserves exit code`);
+		assert.ok(res.elapsed >= 250 && res.elapsed < 3000, `bad grace ${JSON.stringify(badGrace)} fell back instead of exiting at 0ms (got ${res.elapsed}ms)`);
+	}
+
+	// Normal exit with no stragglers exits promptly (does not wait the full 5s grace because of ps's own PID).
+	const cleanStart = Date.now();
+	const cleanProc = spawn(
+		process.execPath,
+		["-e", SUPERVISOR_SOURCE, process.env.SHELL || "/bin/sh", "exit 4"],
+		{ detached: true, stdio: "ignore", env: { ...process.env } },
+	);
+	const cleanCode = await new Promise((resolve, reject) => {
+		cleanProc.on("error", reject);
+		cleanProc.on("exit", (c) => resolve(c));
+	});
+	const cleanElapsed = Date.now() - cleanStart;
+	assert.equal(cleanCode, 4, "supervisor preserves exit code on clean exit");
+	assert.ok(cleanElapsed < 1500, `supervisor exited promptly with no stragglers (got ${cleanElapsed}ms)`);
+	console.log("ok: SUPERVISOR_SOURCE handles missing/failing ps, invalid/empty PI_BG_STRAGGLER_GRACE_MS, and clean exit");
 }
 
 console.log("bash-background: all tests passed");

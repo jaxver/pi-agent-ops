@@ -181,6 +181,41 @@ async function waitFor(predicate, timeoutMs = 5_000, label = "condition") {
 	console.log("ok: maxRejectStreak drops after consecutive failures and invokes diagnostics");
 }
 
+// --- maxRejectStreak drop still re-arms pump for newer queued wakes. ---
+{
+	const diag = [];
+	const delivered = [];
+	let calls = 0;
+	const { pi, handlers } = makePi();
+	pi.sendMessage = (message) => {
+		calls += 1;
+		if (calls === 1) {
+			return Promise.reject(new Error("transient async rejection"));
+		}
+		delivered.push(message.content);
+		return {};
+	};
+	const wakes = createWakeDelivery(pi, {
+		customType: "background-jobs-wake",
+		pumpMs: 15,
+		pumpMaxMs: 25,
+		maxRejectStreak: 0,
+		diagnostics: (message, error) => diag.push({ message, error }),
+	});
+	wakes.deliverWake("stale first");
+	// Gate is shut while first batch is in flight, so this stays queued.
+	wakes.deliverWake("queued second");
+	assert.equal(calls, 1);
+	// First batch is not accepted at agent_settled -> dropped immediately (maxRejectStreak: 0).
+	handlers.agent_settled();
+	assert.equal(diag.length, 1);
+	assert.match(diag[0].message, /after 1 consecutive rejected sends/);
+	await waitFor(() => delivered.length === 1, 5_000, "queued wake flushes after prior batch dropped");
+	assert.equal(delivered[0], "queued second");
+	wakes.dispose();
+	console.log("ok: maxRejectStreak drop re-arms pump so newer queued wakes do not stall");
+}
+
 // --- isUnrecoverable() drops immediately and disposes (sync throw and async rejection). ---
 {
 	const syncDiag = [];
@@ -221,6 +256,38 @@ async function waitFor(predicate, timeoutMs = 5_000, label = "condition") {
 	asyncWakes.deliverWake("ignored after async dispose");
 	assert.equal(asyncAttempts.length, 1);
 	console.log("ok: isUnrecoverable drops immediately and disposes on sync and async errors");
+
+	// Async rejection after inFlight is already cleared still reports original batch length.
+	const lateDiag = [];
+	let rejectLate;
+	const { pi: latePi, handlers: lateHandlers } = makePi();
+	let lateCall = 0;
+	latePi.sendMessage = () => {
+		lateCall += 1;
+		if (lateCall === 1) return {};
+		return new Promise((_resolve, reject) => {
+			rejectLate = reject;
+		});
+	};
+	const lateWakes = createWakeDelivery(latePi, {
+		customType: "background-jobs-wake",
+		pumpMs: 15,
+		diagnostics: (message, error) => lateDiag.push({ message, error }),
+	});
+	lateHandlers.agent_start();
+	lateWakes.deliverWake("first in-flight");
+	lateWakes.deliverWake("batch line 1");
+	lateWakes.deliverWake("batch line 2");
+	// First settles and flushes the 2-line batch synchronously.
+	lateHandlers.agent_settled();
+	assert.equal(lateCall, 2);
+	// Clear inFlight via agent_settled before the deferred promise rejects.
+	lateHandlers.agent_start();
+	lateHandlers.agent_settled();
+	rejectLate(new Error("Extension ctx is stale"));
+	await waitFor(() => lateDiag.length === 1, 5_000, "late unrecoverable async rejection reports captured batch length");
+	assert.match(lateDiag[0].message, /dropping 2-line wake batch/);
+	console.log("ok: async unrecoverable rejection reports captured batch length");
 }
 
 console.log("wake-delivery: all contract tests passed");

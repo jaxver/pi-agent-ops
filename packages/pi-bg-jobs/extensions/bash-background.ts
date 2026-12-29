@@ -156,7 +156,7 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 	// across agent tools; see there for the gate design (prompt()/compaction
 	// suppression, steer ownership, run-start acceptance, user-input-run rule)
 	// and the retry/backoff contract.
-	const wakes = createWakeDelivery(pi, { customType: "monitor" });
+	const wakes = createWakeDelivery(pi, { customType: "monitor", promptGateMaxMs: options?.promptGateMaxMs });
 
 	function enqueueWake(jobId: string, text: string) {
 		wakes.deliverWake(text);
@@ -279,6 +279,7 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 			} catch {
 				/* ignore */
 			}
+			job.logfd = undefined;
 		}
 		jobs.delete(job.id);
 		scheduleLogCleanup(job.logpath);
@@ -352,6 +353,11 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 				});
 			} catch (err) {
 				closeSync(logfd);
+				try {
+					unlinkSync(logpath);
+				} catch {
+					/* already removed */
+				}
 				return errorResult(id, `Failed to spawn: ${String(err)}`);
 			}
 			closeSync(logfd); // child has its own dup'd descriptor now
@@ -432,6 +438,11 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 				});
 			} catch (err) {
 				closeSync(logfd);
+				try {
+					unlinkSync(logpath);
+				} catch {
+					/* already removed */
+				}
 				return errorResult(id, `Failed to spawn: ${String(err)}`);
 			}
 
@@ -509,6 +520,7 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 				} catch {
 					/* ignore */
 				}
+				job.logfd = undefined;
 			}
 			killTree(job);
 			jobs.delete(params.id);
@@ -582,6 +594,18 @@ export default function (pi: ExtensionAPI, options?: { promptGateMaxMs?: number 
 			if (job.pending) job.pending.length = 0;
 			if (job.timeoutHandle) clearTimeout(job.timeoutHandle);
 			if (job.flushTimer) clearInterval(job.flushTimer);
+			if (job.killHandle) {
+				clearTimeout(job.killHandle);
+				job.killHandle = undefined;
+			}
+			if (job.logfd !== undefined) {
+				try {
+					closeSync(job.logfd);
+				} catch {
+					/* ignore */
+				}
+				job.logfd = undefined;
+			}
 			killTree(job, true);
 		}
 		jobs.clear();
